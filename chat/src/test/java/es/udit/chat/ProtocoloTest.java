@@ -1,51 +1,78 @@
-
 package es.udit.chat;
 
-// Importamos assertEquals para comparar dos objetos.
-// Si no son iguales, el test falla.
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-// Importamos Gson, la biblioteca que permite convertir
-// objetos Java a JSON y JSON a objetos Java.
-import com.google.gson.Gson;
-
-// Importamos @Test para indicar que un método es una prueba automática.
 import org.junit.jupiter.api.Test;
 
-// Clase encargada de comprobar que nuestro modelo Mensaje funciona
-// correctamente al convertirlo a JSON y recuperarlo.
-class MensajeTest {
+/**
+ * Cada prueba comprueba UNA regla del protocolo.
+ * Si mañana alguien cambia Protocolo y rompe una regla, la prueba avisa.
+ */
+class ProtocoloTest {
 
-    // Esta anotación indica a JUnit que debe ejecutar este método
-    // como una prueba automática.
     @Test
-    void seConvierteAJsonYVuelveIgual() {
+    void detectaElEventoDeUnMensajeCorrecto() throws Exception {
+        String json = "{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"ana\"}";
+        assertEquals("UNIRSE", Protocolo.leerEvento(json));
+    }
 
-        // 1. Creamos un objeto Gson.
-        // Gson será el encargado de realizar las conversiones.
-        Gson gson = new Gson();
+    @Test
+    void unJsonMalFormadoDaFormatoInvalido() {
+        ProtocoloException e = assertThrows(ProtocoloException.class,
+                () -> Protocolo.leerEvento("esto no es json {"));
+        assertEquals(Protocolo.FORMATO_INVALIDO, e.getCodigo());
+    }
 
-        // 2. Creamos un objeto de tipo Mensaje.
-        // Este objeto contiene los datos originales del mensaje.
-        Mensaje original = new Mensaje(
-                "msg-000001",              // Identificador del mensaje
-                "con-general",             // Identificador de la conversación
-                "ana",                     // Emisor del mensaje
-                "Hola",                    // Contenido del mensaje
-                "2026-11-30T10:00:00Z"    // Fecha y hora de envío
-        );
+    @Test
+    void siFaltaElCampoEventoDaFormatoInvalido() {
+        ProtocoloException e = assertThrows(ProtocoloException.class,
+                () -> Protocolo.leerEvento("{\"texto\":\"hola\"}"));
+        assertEquals(Protocolo.FORMATO_INVALIDO, e.getCodigo());
+    }
 
-        // 3. Convertimos el objeto Java a una cadena de texto JSON.
-        // toJson() transforma el objeto original en formato JSON.
-        String json = gson.toJson(original);
+    @Test
+    void leeUnUnirseCorrecto() throws Exception {
+        String json = "{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"ana\"}";
+        Protocolo.Unirse unirse = Protocolo.leerUnirse(json);
+        assertEquals("con-general", unirse.conversacionId());
+        assertEquals("ana", unirse.usuarioId());
+    }
 
-        // 4. Convertimos el JSON nuevamente a un objeto Java.
-        // fromJson() recibe el JSON y la clase a la que queremos convertirlo.
-        Mensaje copia = gson.fromJson(json, Mensaje.class);
+    @Test
+    void unEnviarConTextoVacioDaMensajeInvalido() {
+        String json = "{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"   \"}";
+        ProtocoloException e = assertThrows(ProtocoloException.class,
+                () -> Protocolo.leerEnviar(json));
+        assertEquals(Protocolo.MENSAJE_INVALIDO, e.getCodigo());
+    }
 
-        // 5. Comparamos el objeto original con el objeto recuperado.
-        // Si todos sus datos coinciden, el test pasa.
-        // Si son diferentes, JUnit muestra un error y el test falla.
-        assertEquals(original, copia);
+    @Test
+    void unEnviarConTextoDemasiadoLargoDaMensajeInvalido() {
+        String textoLargo = "a".repeat(Protocolo.MAX_TEXTO + 1); // 1001 caracteres
+        String json = "{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"" + textoLargo + "\"}";
+        ProtocoloException e = assertThrows(ProtocoloException.class,
+                () -> Protocolo.leerEnviar(json));
+        assertEquals(Protocolo.MENSAJE_INVALIDO, e.getCodigo());
+    }
+
+    @Test
+    void elMensajeDelServidorLlevaSuEventoYVaEnUnaSolaLinea() throws Exception {
+        Mensaje mensaje = new Mensaje(
+                "msg-000001", "con-general", "ana", "Hola", "2026-11-30T10:00:00Z");
+
+        String json = Protocolo.mensajeJson(mensaje);
+
+        assertEquals("MENSAJE", Protocolo.leerEvento(json));
+        assertFalse(json.contains("\n"), "El JSON debe ir en una sola línea");
+    }
+
+    @Test
+    void elErrorDelServidorLlevaSuEventoYSuCodigo() throws Exception {
+        String json = Protocolo.errorJson("NO_PARTICIPANTE", "No perteneces a la conversación");
+
+        assertEquals("ERROR", Protocolo.leerEvento(json));
+        assertEquals(true, json.contains("NO_PARTICIPANTE"));
     }
 }
