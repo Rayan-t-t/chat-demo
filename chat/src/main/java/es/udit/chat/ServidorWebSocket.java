@@ -65,6 +65,23 @@ public class ServidorWebSocket extends WebSocketServer {
         System.out.println("Servidor WebSocket escuchando en el puerto " + getPort());
     }
 
+    private static String tiposDeCausa(Throwable error) {
+        StringBuilder tipos = new StringBuilder();
+        for (Throwable causa = error.getCause(); causa != null; causa = causa.getCause()) {
+            if (tipos.length() > 0) {
+                tipos.append(" -> ");
+            }
+            tipos.append(causa.getClass().getSimpleName());
+        }
+        for (Throwable suprimida : error.getSuppressed()) {
+            if (tipos.length() > 0) {
+                tipos.append(", ");
+            }
+            tipos.append("suprimida: ").append(suprimida.getClass().getSimpleName());
+        }
+        return tipos.length() == 0 ? "ninguna informada" : tipos.toString();
+    }
+
     public static void main(String[] args) {
         // En este proyecto el fichero local .env está dentro de src/.
         Dotenv dotenv = Dotenv.configure().directory("src").ignoreIfMissing().load();
@@ -90,9 +107,9 @@ public class ServidorWebSocket extends WebSocketServer {
             repositorio = new MongoRepositorioMensajes(uri, "udit_chat");
             System.out.println("Conectado a MongoDB (base de datos udit_chat)");
         } catch (RuntimeException e) {
-            // No mostramos la cadena de conexión: lleva la contraseña.
+            // Mostramos solo tipos de excepción para no exponer la cadena de conexión.
             System.err.println("No se pudo conectar a MongoDB (" + e.getClass().getSimpleName()
-                    + "). Revisa MONGODB_URI y Network Access en Atlas.");
+                    + "; causas: " + tiposDeCausa(e) + ").");
             System.exit(1);
             return;
         }
