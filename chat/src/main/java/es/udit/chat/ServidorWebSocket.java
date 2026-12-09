@@ -82,6 +82,17 @@ public class ServidorWebSocket extends WebSocketServer {
         return tipos.length() == 0 ? "ninguna informada" : tipos.toString();
     }
 
+    private static String detalleSeguro(Throwable error, String uri) {
+        String detalle = error.getMessage();
+        if (detalle == null) {
+            return "sin detalle";
+        }
+        if (uri != null && !uri.isBlank()) {
+            detalle = detalle.replace(uri, "[URI oculta]");
+        }
+        return detalle.replaceAll("mongodb(?:\\+srv)?://[^\\s,}]+", "[URI oculta]");
+    }
+
     public static void main(String[] args) {
         // En este proyecto el fichero local .env está dentro de src/.
         Dotenv dotenv = Dotenv.configure().directory("src").ignoreIfMissing().load();
@@ -109,7 +120,8 @@ public class ServidorWebSocket extends WebSocketServer {
         } catch (RuntimeException e) {
             // Mostramos solo tipos de excepción para no exponer la cadena de conexión.
             System.err.println("No se pudo conectar a MongoDB (" + e.getClass().getSimpleName()
-                    + "; causas: " + tiposDeCausa(e) + ").");
+                    + "; causas: " + tiposDeCausa(e) + "; detalle: "
+                    + detalleSeguro(e, uri) + ").");
             System.exit(1);
             return;
         }
