@@ -1,10 +1,11 @@
 package es.udit.chat;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Guarda quién está en cada conversación y reparte los mensajes.
@@ -14,14 +15,25 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class GestorConversaciones {
 
+    /** Cuántos mensajes recibe un cliente al entrar en una conversación. */
+    private static final int HISTORIAL_MAXIMO = 50;
+
     // conversacionId -> conjunto de clientes unidos a ella.
     // ConcurrentHashMap permite que varios hilos lean y modifiquen el mapa
     // a la vez sin corromperlo (con un HashMap normal NO sería seguro).
     private final Map<String, Set<CanalCliente>> conversaciones = new ConcurrentHashMap<>();
 
-    // Contador para los id de los mensajes. AtomicLong garantiza que dos
-    // hilos nunca obtienen el mismo número, sin necesidad de bloquear nada.
-    private final AtomicLong contadorMensajes = new AtomicLong();
+    // Dónde se guardan los mensajes (memoria o MongoDB): el gestor no lo sabe.
+    private final RepositorioMensajes repositorio;
+
+    /** Sin argumentos: guarda en memoria. Lo usan las pruebas y el servidor TCP. */
+    public GestorConversaciones() {
+        this(new MemoriaRepositorioMensajes());
+    }
+
+    public GestorConversaciones(RepositorioMensajes repositorio) {
+        this.repositorio = repositorio;
+    }
 
     /** Añade un cliente a una conversación (la crea si no existía). */
     public void unir(String conversacionId, CanalCliente canal) {
@@ -54,30 +66,36 @@ public class GestorConversaciones {
     }
 
     /**
-     * Crea el mensaje y lo reparte a todos los unidos a la conversación.
-     * El SERVIDOR pone el id y la fecha, no el cliente (ver docs/diseno-chat.md).
-     * Devuelve el mensaje creado.
+     * Crea el mensaje, lo guarda y lo reparte a todos los unidos.
+     * El SERVIDOR pone el id y la fecha, no el cliente.
      *
-     * LIMITACIÓN CONOCIDA: si dos hilos publican a la vez, dos clientes
-     * podrían recibir los mensajes en distinto orden. Es un buen reto de
-     * clase: ¿cómo se arregla? (pista: la palabra clave synchronized).
+     * ID CON UUID: antes usábamos un contador (msg-000001...). Con mensajes
+     * guardados en una base de datos, el contador vuelve a 1 al reiniciar el
+     * servidor y repetiría ids que ya existen. Un UUID es único sin
+     * necesidad de coordinar nada.
+     *
+     * LIMITACIÓN CONOCIDA (retos para clase): guardar en Mongo bloquea el hilo
+     * de quien envía mientras tarda; y si dos hilos publican a la vez, dos
+     * clientes podrían recibir los mensajes en distinto orden.
      */
     public Mensaje publicar(String conversacionId, String emisorId, String texto) {
-        long numero = contadorMensajes.incrementAndGet();
         Mensaje mensaje = new Mensaje(
-                String.format("msg-%06d", numero), // msg-000001, msg-000002...
+                "msg-" + UUID.randomUUID(),
                 conversacionId,
                 emisorId,
                 texto,
-                Instant.now().toString()); // fecha UTC en formato ISO 8601
+                Instant.now().toString());
 
-        // Convertimos a JSON UNA sola vez y se lo mandamos a todos.
+        // Guardamos antes de repartir: no confirmamos mensajes que no quedaron persistidos.
+        try {
+            repositorio.guardar(mensaje);
+        } catch (RuntimeException e) {
+            throw new PersistenciaException("No se pudo guardar el mensaje", e);
+        }
+
         String json = Protocolo.mensajeJson(mensaje);
-
         Set<CanalCliente> unidos = conversaciones.get(conversacionId);
         if (unidos != null) {
-            // Recorrer un conjunto concurrente es seguro aunque otro hilo
-            // entre o salga mientras tanto.
             for (CanalCliente canal : unidos) {
                 try {
                     canal.enviar(json);
@@ -88,5 +106,15 @@ public class GestorConversaciones {
             }
         }
         return mensaje;
+    }
+
+    /** Los últimos mensajes de una conversación (vacío si la base de datos falla). */
+    public List<Mensaje> historial(String conversacionId) {
+        try {
+            return repositorio.ultimos(conversacionId, HISTORIAL_MAXIMO);
+        } catch (RuntimeException e) {
+            System.err.println("No se pudo leer el historial: " + e.getMessage());
+            return List.of();
+        }
     }
 }

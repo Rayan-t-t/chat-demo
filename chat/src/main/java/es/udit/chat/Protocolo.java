@@ -22,6 +22,7 @@ public final class Protocolo {
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
     public static final String FORMATO_INVALIDO = "FORMATO_INVALIDO";
     public static final String MENSAJE_INVALIDO = "MENSAJE_INVALIDO";
+    public static final String ERROR_INTERNO = "ERROR_INTERNO";
     //**** Añade esta constante debajo de MENSAJE_INVALIDO: ****
     public static final String NO_PARTICIPANTE = "NO_PARTICIPANTE";
 

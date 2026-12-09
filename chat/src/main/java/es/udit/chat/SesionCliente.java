@@ -54,7 +54,15 @@ public class SesionCliente implements CanalCliente {
                     "No perteneces a la conversación " + enviar.conversacionId());
         }
         // El emisor lo pone el SERVIDOR (quien se unió), no el cliente.
-        gestor.publicar(enviar.conversacionId(), usuarioId, enviar.texto());
+        try {
+            gestor.publicar(enviar.conversacionId(), usuarioId, enviar.texto());
+        } catch (PersistenciaException e) {
+            System.err.println("No se pudo guardar el mensaje ("
+                    + e.getCause().getClass().getSimpleName() + ")");
+            enviar(Protocolo.errorJson(
+                    Protocolo.ERROR_INTERNO,
+                    "No se pudo guardar el mensaje. Inténtalo de nuevo."));
+        }
     }
 
     /**
