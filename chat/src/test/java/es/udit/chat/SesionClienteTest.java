@@ -24,8 +24,82 @@ class SesionClienteTest {
         ana.procesar(UNIRSE);
         ana.procesar(ENVIAR);
 
-        assertEquals(1, bandeja.size());
-        assertTrue(bandeja.get(0).contains("\"emisorId\":\"ana\""));
+        assertTrue(bandeja.stream().anyMatch(json ->
+                json.contains("\"evento\":\"MENSAJE\"")
+                        && json.contains("\"emisorId\":\"ana\"")));
+    }
+
+    @Test
+    void alUnirseRecibeLosMensajesAnterioresDeLaConversacion() {
+        GestorConversaciones gestor = new GestorConversaciones();
+        List<String> bandejaAna = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(gestor, bandejaAna::add);
+        ana.procesar(UNIRSE);
+        ana.procesar(ENVIAR);
+
+        List<String> bandejaLuis = new ArrayList<>();
+        SesionCliente luis = new SesionCliente(gestor, bandejaLuis::add);
+        luis.procesar(
+                "{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"luis\"}");
+
+        assertTrue(bandejaLuis.stream().anyMatch(json ->
+                json.contains("\"evento\":\"MENSAJE\"")
+                        && json.contains("\"emisorId\":\"ana\"")
+                        && json.contains("\"texto\":\"Hola\"")));
+    }
+
+    @Test
+    void abrirPrivadoUneAmbosUsuariosYReparteSusMensajes() {
+        GestorConversaciones gestor = new GestorConversaciones();
+        List<String> bandejaAna = new ArrayList<>();
+        List<String> bandejaLuis = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(gestor, bandejaAna::add);
+        SesionCliente luis = new SesionCliente(gestor, bandejaLuis::add);
+        ana.procesar(UNIRSE);
+        luis.procesar(
+                "{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"luis\"}");
+
+        String conversacionId = GestorConversaciones.idConversacionPrivada("ana", "luis");
+        assertEquals(conversacionId,
+                GestorConversaciones.idConversacionPrivada("luis", "ana"));
+        ana.procesar("{\"evento\":\"ABRIR_PRIVADO\",\"destinatarioId\":\"luis\"}");
+
+        assertTrue(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"evento\":\"USUARIOS\"")
+                        && json.contains("\"usuarios\":[\"ana\",\"luis\"]")));
+        assertTrue(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"evento\":\"PRIVADO\"")
+                        && json.contains(conversacionId)
+                        && json.contains("\"otroUsuarioId\":\"luis\"")));
+        assertTrue(bandejaLuis.stream().anyMatch(json ->
+                json.contains("\"evento\":\"PRIVADO\"")
+                        && json.contains(conversacionId)
+                        && json.contains("\"otroUsuarioId\":\"ana\"")));
+
+        ana.procesar("{\"evento\":\"ENVIAR\",\"conversacionId\":\""
+                + conversacionId + "\",\"texto\":\"En privado\"}");
+
+        assertTrue(bandejaLuis.stream().anyMatch(json ->
+                json.contains("\"evento\":\"MENSAJE\"")
+                        && json.contains("\"texto\":\"En privado\"")));
+
+        gestor.salirDeTodas(luis);
+        assertTrue(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"evento\":\"USUARIOS\"")
+                        && json.contains("\"usuarios\":[\"ana\"]")));
+    }
+
+    @Test
+    void abrirPrivadoConUsuarioDesconectadoDevuelveError() {
+        GestorConversaciones gestor = new GestorConversaciones();
+        List<String> bandejaAna = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(gestor, bandejaAna::add);
+        ana.procesar(UNIRSE);
+
+        ana.procesar("{\"evento\":\"ABRIR_PRIVADO\",\"destinatarioId\":\"luis\"}");
+
+        assertTrue(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"codigo\":\"DESTINATARIO_NO_CONECTADO\"")));
     }
 
     @Test
@@ -71,9 +145,10 @@ class SesionClienteTest {
         ana.procesar(UNIRSE);
         ana.procesar(ENVIAR);
 
-        assertEquals(1, bandejaAna.size());
-        assertTrue(bandejaAna.get(0).contains("\"codigo\":\"ERROR_INTERNO\""));
-        assertFalse(bandejaAna.get(0).contains("\"evento\":\"MENSAJE\""));
+        assertTrue(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"codigo\":\"ERROR_INTERNO\"")));
+        assertFalse(bandejaAna.stream().anyMatch(json ->
+                json.contains("\"evento\":\"MENSAJE\"")));
         assertTrue(bandejaLuis.isEmpty());
     }
 }

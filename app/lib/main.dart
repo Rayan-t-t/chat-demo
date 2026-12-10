@@ -124,8 +124,11 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _messageController = TextEditingController();
   final _messages = <ChatEventResult>[];
+  final _onlineUsers = <String>[];
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
+  String _activeConversationId = _conversationId;
+  String _activeConversationName = 'Chat grupal';
   bool _connecting = true;
   bool _connected = false;
   String? _connectionError;
@@ -210,12 +213,23 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         switch (result.event) {
           case 'MENSAJE':
-            _messages.add(result);
+            if (result.id == null ||
+                !_messages.any((message) => message.id == result.id)) {
+              _messages.add(result);
+            }
             _serverError = null;
           case 'HISTORIAL':
             _historyNotice = result.text;
           case 'ERROR':
             _serverError = result.text;
+          case 'USUARIOS':
+            _onlineUsers
+              ..clear()
+              ..addAll(result.users);
+          case 'PRIVADO':
+            _activeConversationId = result.conversationId!;
+            _activeConversationName = result.otherUserId!;
+            _serverError = null;
         }
       });
     } on FormatException {
@@ -238,11 +252,55 @@ class _ChatScreenState extends State<ChatScreen> {
     _channel?.sink.add(
       jsonEncode({
         'evento': 'ENVIAR',
-        'conversacionId': _conversationId,
+        'conversacionId': _activeConversationId,
         'texto': text,
       }),
     );
     _messageController.clear();
+  }
+
+  void _showOnlineUsers() {
+    final otherUsers = _onlineUsers
+        .where((user) => user != widget.userName)
+        .toList();
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: otherUsers.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No hay otros usuarios conectados.'),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final user in otherUsers)
+                    ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(user),
+                      subtitle: const Text('Abrir conversación privada'),
+                      onTap: () {
+                        _channel?.sink.add(
+                          jsonEncode({
+                            'evento': 'ABRIR_PRIVADO',
+                            'destinatarioId': user,
+                          }),
+                        );
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  void _openGroupConversation() {
+    setState(() {
+      _activeConversationId = _conversationId;
+      _activeConversationName = 'Chat grupal';
+    });
   }
 
   @override
@@ -255,10 +313,29 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleMessages = _messages
+        .where((message) => message.conversationId == _activeConversationId)
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chat grupal'),
+        title: Text(
+          _activeConversationName == 'Chat grupal'
+              ? _activeConversationName
+              : 'Chat con $_activeConversationName',
+        ),
         actions: [
+          if (_activeConversationId != _conversationId)
+            IconButton(
+              onPressed: _openGroupConversation,
+              icon: const Icon(Icons.forum_outlined),
+              tooltip: 'Volver al chat grupal',
+            ),
+          IconButton(
+            onPressed: _connected ? _showOnlineUsers : null,
+            icon: const Icon(Icons.people_outline),
+            tooltip: 'Usuarios conectados',
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Center(child: Text(widget.userName)),
@@ -316,13 +393,13 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           Expanded(
-            child: _messages.isEmpty
+            child: visibleMessages.isEmpty
                 ? const Center(child: Text('Aún no hay mensajes'))
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
+                    itemCount: visibleMessages.length,
                     itemBuilder: (context, index) {
-                      final message = _messages[index];
+                      final message = visibleMessages[index];
                       return Align(
                         alignment: message.sender == widget.userName
                             ? Alignment.centerRight
@@ -385,11 +462,23 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class ChatEventResult {
-  const ChatEventResult({required this.event, required this.text, this.sender});
+  const ChatEventResult({
+    required this.event,
+    required this.text,
+    this.sender,
+    this.id,
+    this.conversationId,
+    this.otherUserId,
+    this.users = const [],
+  });
 
   final String event;
   final String text;
   final String? sender;
+  final String? id;
+  final String? conversationId;
+  final String? otherUserId;
+  final List<String> users;
 }
 
 ChatEventResult processChatEvent(Map<String, dynamic> data) {
@@ -414,11 +503,21 @@ ChatEventResult processChatEvent(Map<String, dynamic> data) {
           text: 'El mensaje no contiene un texto válido.',
         );
       }
+      final conversationId = message['conversacionId'];
+      if (conversationId is! String) {
+        return const ChatEventResult(
+          event: 'ERROR',
+          text: 'El mensaje no contiene una conversación válida.',
+        );
+      }
       final sender = message['emisorId'];
+      final id = message['id'];
       return ChatEventResult(
         event: 'MENSAJE',
         text: text,
         sender: sender is String ? sender : null,
+        id: id is String ? id : null,
+        conversationId: conversationId,
       );
     case 'ERROR':
       final text = data['mensaje'];
@@ -429,6 +528,34 @@ ChatEventResult processChatEvent(Map<String, dynamic> data) {
         );
       }
       return ChatEventResult(event: 'ERROR', text: text);
+    case 'USUARIOS':
+      final users = data['usuarios'];
+      if (users is! List || users.any((user) => user is! String)) {
+        return const ChatEventResult(
+          event: 'ERROR',
+          text: 'La lista de usuarios conectados no es válida.',
+        );
+      }
+      return ChatEventResult(
+        event: 'USUARIOS',
+        text: '',
+        users: users.cast<String>().toList(growable: false),
+      );
+    case 'PRIVADO':
+      final conversationId = data['conversacionId'];
+      final otherUserId = data['otroUsuarioId'];
+      if (conversationId is! String || otherUserId is! String) {
+        return const ChatEventResult(
+          event: 'ERROR',
+          text: 'El servidor no indicó los datos de la conversación privada.',
+        );
+      }
+      return ChatEventResult(
+        event: 'PRIVADO',
+        text: '',
+        conversationId: conversationId,
+        otherUserId: otherUserId,
+      );
     default:
       return ChatEventResult(
         event: 'ERROR',

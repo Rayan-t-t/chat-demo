@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.util.List;
 
 /**
  * Traduce entre el texto JSON que viaja por la red y los objetos Java.
@@ -18,6 +19,9 @@ public final class Protocolo {
     public static final String ENVIAR = "ENVIAR";
     public static final String MENSAJE = "MENSAJE";
     public static final String ERROR = "ERROR";
+    public static final String ABRIR_PRIVADO = "ABRIR_PRIVADO";
+    public static final String USUARIOS = "USUARIOS";
+    public static final String PRIVADO = "PRIVADO";
 
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
     public static final String FORMATO_INVALIDO = "FORMATO_INVALIDO";
@@ -25,6 +29,8 @@ public final class Protocolo {
     public static final String ERROR_INTERNO = "ERROR_INTERNO";
     //**** Añade esta constante debajo de MENSAJE_INVALIDO: ****
     public static final String NO_PARTICIPANTE = "NO_PARTICIPANTE";
+    public static final String DESTINATARIO_INVALIDO = "DESTINATARIO_INVALIDO";
+    public static final String DESTINATARIO_NO_CONECTADO = "DESTINATARIO_NO_CONECTADO";
 
     /** Longitud máxima del texto de un mensaje, según el diseño. */
     public static final int MAX_TEXTO = 1000;
@@ -46,6 +52,8 @@ public final class Protocolo {
     public record Unirse(String conversacionId, String usuarioId) { }
 
     public record Enviar(String conversacionId, String texto) { }
+
+    public record AbrirPrivado(String destinatarioId) { }
 
     // ------------------------------------------------------------------
     // LEER: de texto JSON a objetos Java
@@ -98,6 +106,15 @@ public final class Protocolo {
         return enviar;
     }
 
+    /** Lee una solicitud para abrir una conversación con otro usuario conectado. */
+    public static AbrirPrivado leerAbrirPrivado(String json) throws ProtocoloException {
+        AbrirPrivado solicitud = convertir(json, AbrirPrivado.class);
+        if (estaVacio(solicitud.destinatarioId())) {
+            throw new ProtocoloException(FORMATO_INVALIDO, "Falta destinatarioId");
+        }
+        return solicitud;
+    }
+
     // ------------------------------------------------------------------
     // ESCRIBIR: de objetos Java a texto JSON (lo que ENVÍA EL SERVIDOR)
     // ------------------------------------------------------------------
@@ -107,6 +124,23 @@ public final class Protocolo {
         JsonObject objeto = new JsonObject();
         objeto.addProperty("evento", MENSAJE);
         objeto.add("mensaje", GSON.toJsonTree(mensaje)); // el Mensaje anidado
+        return GSON.toJson(objeto);
+    }
+
+    /** Anuncia los usuarios conectados a los clientes activos. */
+    public static String usuariosJson(List<String> usuarios) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", USUARIOS);
+        objeto.add("usuarios", GSON.toJsonTree(usuarios));
+        return GSON.toJson(objeto);
+    }
+
+    /** Indica a ambos participantes qué conversación privada se ha abierto. */
+    public static String privadoJson(String conversacionId, String otroUsuarioId) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", PRIVADO);
+        objeto.addProperty("conversacionId", conversacionId);
+        objeto.addProperty("otroUsuarioId", otroUsuarioId);
         return GSON.toJson(objeto);
     }
 

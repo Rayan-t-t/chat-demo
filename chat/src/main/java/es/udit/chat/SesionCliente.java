@@ -31,6 +31,7 @@ public class SesionCliente implements CanalCliente {
             switch (evento) {
                 case Protocolo.UNIRSE -> manejarUnirse(linea);
                 case Protocolo.ENVIAR -> manejarEnviar(linea);
+                case Protocolo.ABRIR_PRIVADO -> manejarAbrirPrivado(linea);
                 default -> throw new ProtocoloException(
                         Protocolo.FORMATO_INVALIDO, "Evento desconocido: " + evento);
             }
@@ -43,8 +44,52 @@ public class SesionCliente implements CanalCliente {
     private void manejarUnirse(String linea) throws ProtocoloException {
         Protocolo.Unirse unirse = Protocolo.leerUnirse(linea);
         usuarioId = unirse.usuarioId();
+        gestor.registrarUsuario(usuarioId, this);
         gestor.unir(unirse.conversacionId(), this);
         System.out.println(usuarioId + " se unió a " + unirse.conversacionId());
+        for (Mensaje mensaje : gestor.historial(unirse.conversacionId())) {
+            enviar(Protocolo.mensajeJson(mensaje));
+        }
+    }
+
+    private void manejarAbrirPrivado(String linea) throws ProtocoloException {
+        Protocolo.AbrirPrivado solicitud = Protocolo.leerAbrirPrivado(linea);
+        String destinatarioId = solicitud.destinatarioId();
+        if (destinatarioId.equals(usuarioId)) {
+            throw new ProtocoloException(
+                    Protocolo.DESTINATARIO_INVALIDO, "No puedes abrir un chat contigo mismo");
+        }
+
+        var participantes = gestor.canalesDeUsuario(usuarioId);
+        if (!participantes.contains(this)) {
+            throw new ProtocoloException(
+                    Protocolo.NO_PARTICIPANTE, "Debes unirte al chat antes de abrir un privado");
+        }
+        var destinatarios = gestor.canalesDeUsuario(destinatarioId);
+        if (destinatarios.isEmpty()) {
+            throw new ProtocoloException(
+                    Protocolo.DESTINATARIO_NO_CONECTADO, "Ese usuario ya no está conectado");
+        }
+
+        String conversacionId =
+                GestorConversaciones.idConversacionPrivada(usuarioId, destinatarioId);
+        for (CanalCliente participante : participantes) {
+            gestor.unir(conversacionId, participante);
+            participante.enviar(Protocolo.privadoJson(conversacionId, destinatarioId));
+        }
+        for (CanalCliente destinatario : destinatarios) {
+            gestor.unir(conversacionId, destinatario);
+            destinatario.enviar(Protocolo.privadoJson(conversacionId, usuarioId));
+        }
+
+        for (Mensaje mensaje : gestor.historial(conversacionId)) {
+            for (CanalCliente participante : participantes) {
+                participante.enviar(Protocolo.mensajeJson(mensaje));
+            }
+            for (CanalCliente destinatario : destinatarios) {
+                destinatario.enviar(Protocolo.mensajeJson(mensaje));
+            }
+        }
     }
 
     private void manejarEnviar(String linea) throws ProtocoloException {

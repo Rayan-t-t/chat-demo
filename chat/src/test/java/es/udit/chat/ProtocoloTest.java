@@ -41,6 +41,22 @@ class ProtocoloTest {
     }
 
     @Test
+    void leeUnaSolicitudDeChatPrivado() throws Exception {
+        Protocolo.AbrirPrivado solicitud = Protocolo.leerAbrirPrivado(
+                "{\"evento\":\"ABRIR_PRIVADO\",\"destinatarioId\":\"luis\"}");
+
+        assertEquals("luis", solicitud.destinatarioId());
+    }
+
+    @Test
+    void abrirPrivadoSinDestinatarioDaFormatoInvalido() {
+        ProtocoloException e = assertThrows(ProtocoloException.class,
+                () -> Protocolo.leerAbrirPrivado("{\"evento\":\"ABRIR_PRIVADO\"}"));
+
+        assertEquals(Protocolo.FORMATO_INVALIDO, e.getCodigo());
+    }
+
+    @Test
     void unEnviarConTextoVacioDaMensajeInvalido() {
         String json = "{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"   \"}";
         ProtocoloException e = assertThrows(ProtocoloException.class,

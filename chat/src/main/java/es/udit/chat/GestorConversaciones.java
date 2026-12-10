@@ -1,6 +1,8 @@
 package es.udit.chat;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +25,9 @@ public class GestorConversaciones {
     // a la vez sin corromperlo (con un HashMap normal NO sería seguro).
     private final Map<String, Set<CanalCliente>> conversaciones = new ConcurrentHashMap<>();
 
+    // Canal -> nombre de usuario. Solo se registran clientes que ya enviaron UNIRSE.
+    private final Map<CanalCliente, String> usuarios = new ConcurrentHashMap<>();
+
     // Dónde se guardan los mensajes (memoria o MongoDB): el gestor no lo sabe.
     private final RepositorioMensajes repositorio;
 
@@ -44,6 +49,52 @@ public class GestorConversaciones {
                 .add(canal);
     }
 
+    /** Registra un cliente conectado y anuncia la lista actualizada. */
+    public void registrarUsuario(String usuarioId, CanalCliente canal) {
+        usuarios.put(canal, usuarioId);
+        difundirUsuarios();
+    }
+
+    /** Devuelve los nombres de usuario conectados, sin repetirlos. */
+    public List<String> usuariosConectados() {
+        return usuarios.values().stream().distinct().sorted().toList();
+    }
+
+    /** Devuelve las conexiones activas que pertenecen a un usuario. */
+    public List<CanalCliente> canalesDeUsuario(String usuarioId) {
+        return usuarios.entrySet().stream()
+                .filter(entrada -> entrada.getValue().equals(usuarioId))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    /** Genera el mismo identificador privado independientemente del orden de los nombres. */
+    public static String idConversacionPrivada(String primerUsuario, String segundoUsuario) {
+        String primero = primerUsuario.compareTo(segundoUsuario) <= 0
+                ? primerUsuario : segundoUsuario;
+        String segundo = primerUsuario.compareTo(segundoUsuario) <= 0
+                ? segundoUsuario : primerUsuario;
+        return "privada-"
+                + codificarId(primero) + "-"
+                + codificarId(segundo);
+    }
+
+    private static String codificarId(String usuarioId) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(usuarioId.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void difundirUsuarios() {
+        String json = Protocolo.usuariosJson(usuariosConectados());
+        for (CanalCliente canal : usuarios.keySet()) {
+            try {
+                canal.enviar(json);
+            } catch (RuntimeException e) {
+                System.err.println("No se pudo actualizar la lista de usuarios a un cliente.");
+            }
+        }
+    }
+
     /** Saca a un cliente de una conversación. */
     public void salir(String conversacionId, CanalCliente canal) {
         Set<CanalCliente> unidos = conversaciones.get(conversacionId);
@@ -56,6 +107,9 @@ public class GestorConversaciones {
     public void salirDeTodas(CanalCliente canal) {
         for (Set<CanalCliente> unidos : conversaciones.values()) {
             unidos.remove(canal);
+        }
+        if (usuarios.remove(canal) != null) {
+            difundirUsuarios();
         }
     }
 

@@ -99,6 +99,7 @@ El protocolo está definido con **JSON**, y es independiente del medio de transp
 |---|---|---|
 | `UNIRSE` | Entrar en una conversación | `conversacionId`, `usuarioId` |
 | `ENVIAR` | Enviar un mensaje | `conversacionId`, `texto` |
+| `ABRIR_PRIVADO` | Abrir una conversación con un usuario conectado | `destinatarioId` |
 
 ### 4.2 Del servidor al cliente
 
@@ -108,6 +109,10 @@ El protocolo está definido con **JSON**, y es independiente del medio de transp
 | `CONFIRMACION` | Confirma que el mensaje se ha recibido | `mensajeId`, `entregadoA` (número de conectados que lo han recibido) |
 | `MENSAJE` | Entrega un mensaje a los participantes conectados | El objeto `Mensaje` completo |
 | `ERROR` | Informa de un problema | `codigo`, `mensaje` |
+| `USUARIOS` | Actualiza quién está conectado tras una entrada o desconexión | `usuarios` (lista de ids) |
+| `PRIVADO` | Indica a ambos usuarios que se abrió su conversación | `conversacionId`, `otroUsuarioId` |
+
+El servidor crea un identificador estable para cada pareja de usuarios. Así, sus mensajes privados se guardan y recuperan como el historial de cualquier otra conversación.
 
 ### 4.3 Ejemplos
 
@@ -117,6 +122,22 @@ El protocolo está definido con **JSON**, y es independiente del medio de transp
 
 ```json
 { "evento": "ENVIAR", "conversacionId": "con-0001", "texto": "Hola Carlos" }
+```
+
+```json
+{ "evento": "ABRIR_PRIVADO", "destinatarioId": "usr-0002" }
+```
+
+```json
+{ "evento": "USUARIOS", "usuarios": ["usr-0001", "usr-0002"] }
+```
+
+```json
+{
+  "evento": "PRIVADO",
+  "conversacionId": "privada-...",
+  "otroUsuarioId": "usr-0002"
+}
 ```
 
 ```json
@@ -145,6 +166,8 @@ El protocolo está definido con **JSON**, y es independiente del medio de transp
 | `MENSAJE_INVALIDO` | `texto` vacío o con más de 1000 caracteres |
 | `CONVERSACION_NO_EXISTE` | El `conversacionId` no existe |
 | `NO_PARTICIPANTE` | El usuario intenta escribir en una conversación en la que no participa |
+| `DESTINATARIO_INVALIDO` | El usuario intenta abrir un chat consigo mismo |
+| `DESTINATARIO_NO_CONECTADO` | El destinatario ya no está conectado |
 | `ERROR_INTERNO` | Fallo inesperado del servidor |
 
 ## 5. Transporte
@@ -240,6 +263,7 @@ El Sprint 3 pide que las medidas de seguridad del chat estén aplicadas y docume
 | Identidad del emisor | La asigna el servidor a partir de la conexión, no la envía el cliente |
 | Conexión cifrada | `wss` cuando el chat esté publicado en la nube (Sprint 3) |
 | Datos sensibles | Nunca se registran mensajes completos en los logs |
+| Chats privados | Se separan por pareja de nombres, pero no son seguros frente a suplantaciones mientras no haya autenticación |
 
 ## 10. Organización prevista del código (Sprint 2)
 
@@ -285,7 +309,7 @@ Estas clases son una **propuesta de organización**. No hay que entregarlas func
 |---|---|---|
 | Transporte: `ServerSocket` ahora y WebSocket después | Profesor y ASIR | Propuesta |
 | Qué significan los «hilos» del chat: ¿conversaciones o respuestas encadenadas a un mensaje? | Coordinación y profesor | Pendiente |
-| Chats privados y de grupo, o solo uno de ellos | Equipo y AD | Pendiente |
+| Chats privados y de grupo, o solo uno de ellos | Equipo y AD | Se incluyen privados por pareja; los nombres no autentican la identidad |
 | Estructura final de `Mensaje` y de `Conversación` | AD | Pendiente |
 | Comportamiento ante desconexión | Profesor y AD | Propuesta |
 

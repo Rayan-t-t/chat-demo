@@ -24,7 +24,11 @@ void main() {
   test('processes the supported server event formats', () {
     final message = processChatEvent({
       'evento': 'MENSAJE',
-      'mensaje': {'texto': 'Hola'},
+      'mensaje': {
+        'id': 'msg-1',
+        'conversacionId': 'con-general',
+        'texto': 'Hola',
+      },
     });
     final error = processChatEvent({
       'evento': 'ERROR',
@@ -32,12 +36,26 @@ void main() {
       'mensaje': 'Texto vacío',
     });
     final history = processChatEvent({'evento': 'HISTORIAL'});
+    final users = processChatEvent({
+      'evento': 'USUARIOS',
+      'usuarios': ['ana', 'luis'],
+    });
+    final privateConversation = processChatEvent({
+      'evento': 'PRIVADO',
+      'conversacionId': 'privada-ana-luis',
+      'otroUsuarioId': 'luis',
+    });
 
     expect(message.event, 'MENSAJE');
     expect(message.text, 'Hola');
+    expect(message.conversationId, 'con-general');
     expect(error.event, 'ERROR');
     expect(error.text, 'Texto vacío');
     expect(history.event, 'HISTORIAL');
     expect(history.text, contains('todavía no envía'));
+    expect(users.event, 'USUARIOS');
+    expect(users.users, ['ana', 'luis']);
+    expect(privateConversation.event, 'PRIVADO');
+    expect(privateConversation.otherUserId, 'luis');
   });
 }
