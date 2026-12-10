@@ -28,8 +28,8 @@ public class MongoRepositorioMensajes implements RepositorioMensajes, AutoClosea
     public MongoRepositorioMensajes(String uri, String nombreBaseDatos) {
         MongoClientSettings ajustes = MongoClientSettings.builder()
                 .applyConnectionString(new ConnectionString(uri))
-                // Si Atlas no responde, fallamos en 5 s en vez de esperar 30.
-                .applyToClusterSettings(b -> b.serverSelectionTimeout(5, TimeUnit.SECONDS))
+                // Si Atlas no responde, fallamos en 20 s en vez de esperar mucho más.
+                .applyToClusterSettings(b -> b.serverSelectionTimeout(20, TimeUnit.SECONDS))
                 .build();
         cliente = MongoClients.create(ajustes);
         coleccion = cliente.getDatabase(nombreBaseDatos).getCollection("mensajes");
