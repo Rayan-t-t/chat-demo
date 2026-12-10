@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Chat web de UDIT Chat.">
+    <title>Chat web · UDIT Chat</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="chat.js" defer></script>
+  </head>
+  <body class="chat-page">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Volver a UDIT Chat">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span>UDIT Chat</span>
+      </a>
+      <p id="connection-error" class="connection-error" role="status"></p>
+    </header>
+
+    <main class="chat-main">
+      <section id="login-view" class="login-card">
+        <p class="eyebrow">CHAT WEB</p>
+        <h1>Entra al chat</h1>
+        <p>Elige el nombre con el que te verán los demás.</p>
+        <form id="login-form" class="login-form">
+          <label for="user-name">Tu nombre</label>
+          <input
+            id="user-name"
+            name="user-name"
+            maxlength="40"
+            autocomplete="nickname"
+            required
+          >
+          <button class="button button-primary" type="submit">Entrar</button>
+        </form>
+      </section>
+
+      <section id="chat-view" class="chat-layout" hidden>
+        <section id="conversation-list" class="conversation-list">
+          <h1>Conversaciones</h1>
+          <button id="open-group" class="group-card" type="button">
+            <span class="group-icon" aria-hidden="true">👥</span>
+            <span class="group-copy">
+              <strong>Chat grupal</strong>
+              <small>Habla con todos</small>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <h2>Chats privados</h2>
+          <p id="no-users" class="muted">
+            Esperando a que se conecten otros usuarios…
+          </p>
+          <div id="online-users" class="online-users"></div>
+        </section>
+
+        <section id="message-view" class="message-view" hidden>
+          <div class="message-header">
+            <button
+              id="back-to-list"
+              class="icon-button"
+              type="button"
+              aria-label="Volver a conversaciones"
+              title="Volver a conversaciones"
+            >
+              ‹
+            </button>
+            <h1 id="conversation-title">Chat grupal</h1>
+          </div>
+          <div id="messages" class="messages" role="log" aria-live="polite"></div>
+          <form id="message-form" class="message-form">
+            <label class="visually-hidden" for="message-text">
+              Escribe un mensaje
+            </label>
+            <input
+              id="message-text"
+              name="message"
+              maxlength="1000"
+              placeholder="Escribe un mensaje"
+              autocomplete="off"
+              required
+            >
+            <button class="button button-primary" type="submit">Enviar</button>
+          </form>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      No escribas información privada: este chat de demostración no tiene inicio de sesión.
+    </footer>
+  </body>
+</html>

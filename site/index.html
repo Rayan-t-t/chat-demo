@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Entra al chat UDIT desde el navegador o descarga la app para Android."
+    >
+    <title>UDIT Chat</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="landing.js" defer></script>
+  </head>
+  <body class="landing-page">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="UDIT Chat, inicio">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span>UDIT Chat</span>
+      </a>
+      <span class="header-caption">Chat grupal en tiempo real</span>
+    </header>
+
+    <main class="landing-main">
+      <section class="welcome-card">
+        <div class="welcome-copy">
+          <p class="eyebrow">CHAT EN TIEMPO REAL</p>
+          <h1>Habla con tu grupo</h1>
+          <p class="welcome-text">
+            Entra desde el navegador o instala la app en tu móvil Android.
+          </p>
+          <div class="landing-actions">
+            <a class="button button-primary" href="chat.html">
+              Usar chat web
+            </a>
+            <a
+              class="button button-secondary"
+              href="https://github.com/Rayan-t-t/chat-demo/releases/latest/download/app-release.apk"
+            >
+              Descargar para Android
+            </a>
+          </div>
+          <p class="small-note">
+            La descarga Android estará activa cuando se publique
+            <code>app-release.apk</code> en GitHub Releases.
+          </p>
+        </div>
+
+        <aside class="qr-card">
+          <img
+            id="site-qr"
+            class="site-qr"
+            alt="Código QR para abrir esta página"
+            width="220"
+            height="220"
+          >
+          <h2>Abre esta página en tu móvil</h2>
+          <p>Escanea el código para elegir entre la app y el chat web.</p>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      Proyecto didáctico UDIT · La identidad del chat se basa en el nombre elegido.
+    </footer>
+  </body>
+</html>

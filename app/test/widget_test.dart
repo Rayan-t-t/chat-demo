@@ -17,6 +17,14 @@ void main() {
     await tester.tap(find.text('Entrar al chat'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Conversaciones'), findsOneWidget);
+    expect(find.byKey(const Key('group-conversation-card')), findsOneWidget);
+    expect(find.textContaining('Conectado a'), findsNothing);
+    expect(find.text('Reintentar'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('group-conversation-card')));
+    await tester.pumpAndSettle();
+
     expect(find.text('Chat grupal'), findsOneWidget);
     expect(find.text('María'), findsOneWidget);
   });
