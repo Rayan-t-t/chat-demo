@@ -18,5 +18,5 @@ WORKDIR /app
 COPY --from=construccion /app/target/classes ./classes
 COPY --from=construccion /app/target/dependency ./dependency
 
-# En Linux el separador del classpath es ":" (en Windows era ";")
-CMD ["java", "-cp", "classes:dependency/*", "es.udit.chat.ServidorWebSocket"]
+# TEMPORAL (diagnóstico de red a MongoDB Atlas): volver al CMD original después de la prueba.
+CMD ["bash", "-c", "timeout 5 bash -c 'cat < /dev/null > /dev/tcp/ac-7bwvwro-shard-00-00.m02odnv.mongodb.net/27017' && echo CONEXION_OK || echo CONEXION_FALLA; sleep 300"]
