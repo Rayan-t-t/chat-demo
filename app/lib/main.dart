@@ -4,7 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const _chatServerUrl = 'ws://localhost:8080';
+// Servidor en la nube (Render). Para pruebas locales: 'ws://localhost:8080'
+const _chatServerUrl = 'wss://chat-demo-sroj.onrender.com';
 const _conversationId = 'con-general';
 
 void main() {
