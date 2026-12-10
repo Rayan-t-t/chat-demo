@@ -19,4 +19,5 @@ COPY --from=construccion /app/target/classes ./classes
 COPY --from=construccion /app/target/dependency ./dependency
 
 # En Linux el separador del classpath es ":" (en Windows era ";")
-CMD ["java", "-cp", "classes:dependency/*", "es.udit.chat.ServidorWebSocket"]
+# preferIPv4Stack evita problemas de conexión en algunos contenedores.
+CMD ["java", "-Djava.net.preferIPv4Stack=true", "-cp", "classes:dependency/*", "es.udit.chat.ServidorWebSocket"]
