@@ -1,4 +1,4 @@
-# UDIT Chat Demo
+# Silenciados
 
 Demo didáctica de un chat en tiempo real para el Proyecto Integrado IT
 (UDIT FP, 2.º DAM, PSP).

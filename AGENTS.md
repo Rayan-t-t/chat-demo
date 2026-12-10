@@ -1,4 +1,4 @@
-# UDIT Chat Demo · Instrucciones para agentes
+# Silenciados · Instrucciones para agentes
 
 ## Contexto
 Demo didáctica de un chat grupal en tiempo real para 2.º DAM (UDIT FP),

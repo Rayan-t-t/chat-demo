@@ -1,11 +1,11 @@
 {
-    "name": "udit_chat",
-    "short_name": "udit_chat",
+    "name": "Silenciados",
+    "short_name": "Silenciados",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Chat grupal y privado en tiempo real.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

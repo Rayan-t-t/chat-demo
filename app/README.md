@@ -1,6 +1,6 @@
-# udit_chat
+# Silenciados
 
-A new Flutter project.
+Cliente Flutter del chat Silenciados.
 
 ## Getting Started
 

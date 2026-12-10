@@ -9,6 +9,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MyApp());
 
+    expect(find.text('Silenciados'), findsOneWidget);
     await tester.tap(find.text('Entrar al chat'));
     await tester.pump();
     expect(find.text('Escribe tu nombre para continuar.'), findsOneWidget);

@@ -336,6 +336,10 @@ p {
   flex-direction: column;
 }
 
+#conversation-list[hidden] + .message-view {
+  grid-column: 1 / -1;
+}
+
 .message-header {
   display: flex;
   min-height: 64px;
